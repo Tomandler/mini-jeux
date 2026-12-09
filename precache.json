@@ -1,0 +1,22 @@
+{
+ "version": "49821e6a5a",
+ "files": [
+  "./",
+  "README.md",
+  "css/style.css",
+  "icons/icon-180.png",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+  "icons/icon.svg",
+  "index.html",
+  "js/core/input.js",
+  "js/core/registry.js",
+  "js/core/store.js",
+  "js/core/themes.js",
+  "js/games/ballgames/index.js",
+  "js/games/crashit/index.js",
+  "js/games/testbuttons/index.js",
+  "js/main.js",
+  "manifest.webmanifest"
+ ]
+}
