@@ -287,7 +287,8 @@ async function mountGame(g, mode, opts = {}, mod = null) {
   };
   current = me;
   me.inst = mod[mode](host);
-  pillExit.onclick = () => exit(pillExit);
+  // Appui LONG (0,7 s) pour quitter : évite de sortir par erreur en pleine partie.
+  holdToQuit(pillExit, () => exit(pillExit));
   if (stage.hud.querySelector('.ed-quit')) pillExit.remove(); // l'éditeur a déjà son bouton ✕
 }
 
@@ -330,6 +331,17 @@ function leave() {
   try { c.inst?.destroy?.(); } catch (e) { console.error(e); }
   c.stage.destroy();
   return c.back;
+}
+function holdToQuit(b, done, ms = 700) {
+  let t = null, raf = 0, t0 = 0;
+  const fill = document.createElement('i'); fill.className = 'holdfill'; b.prepend(fill);
+  const label = b.querySelector('span'); const txt = label ? label.textContent : '';
+  const stop = () => { clearTimeout(t); cancelAnimationFrame(raf); t = null; fill.style.transform = 'scaleX(0)'; if (label) label.textContent = txt; };
+  const tick = () => { fill.style.transform = `scaleX(${Math.min(1, (performance.now() - t0) / ms)})`; raf = requestAnimationFrame(tick); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (t) return; t0 = performance.now(); if (label) label.textContent = 'MAINTIENS…'; tick(); t = setTimeout(() => { stop(); done(); }, ms); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+  b.addEventListener('click', e => e.preventDefault());
+  b.addEventListener('contextmenu', e => e.preventDefault());
 }
 function exit(from) {
   transition(() => {
