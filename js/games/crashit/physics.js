@@ -7,15 +7,15 @@ import { CAR, outline, platformPoly, rampPoly, SEESAW_T, SEESAW_TILT } from './d
 // Réglages (réglés avec la simulation headless)
 export const TUNE = {
   G: 20,                 // gravité de base (m/s²), multipliée par map.gravity
-  SPEED: 28, REV: .75,   // vitesse moteur des roues (rad/s) ; marche arrière = 75 %
-  TQ_REAR: 11, TQ_FRONT: 1.8, // couple moteur : propulsion surtout arrière (wheelies)
+  SPEED: 31, REV: .75,   // vitesse moteur des roues (rad/s) ; marche arrière = 75 %
+  TQ_REAR: 13, TQ_FRONT: 1.8, // couple moteur : propulsion surtout arrière (wheelies)
   IDLE_TQ: 3, COAST_TQ: .6, // frein moteur quand on ne touche à rien : fort à l'arrêt (tient dans les pentes), léger en roulant
   BRAKE_TQ: 6,           // les 2 boutons à la fois = frein
   LAUNCH: 34, LAUNCH_MAX: .25, // coup de cabrage au démarrage (s'éteint avec la vitesse et au-delà de ~20° de cabrage)
   HZ: 5, DAMP: .7,       // suspension
   AIR_W: 5, AIR_K: 9, AIR_MAX: 20, AIR_DELAY: .25, // rotation en l'air : vitesse visée (rad/s), gain, accél. max (rad/s²), délai (s)
   SIDE_MAX: 46,          // idem quand la voiture est couchée (il faut soulever son poids)
-  TIRE_F: 1.5, HULL_F: .35, GROUND_F: .9,
+  TIRE_F: 2.0, HULL_F: .35, GROUND_F: .9,
   CAR_DENS: 1, WHEEL_DENS: .9,
   BUMP_V: 11,
   STALL_T: 20, RISE_V0: .22, RISE_A: .06, RISE_MAX: 1.2, // anti-blocage : l'eau monte

@@ -176,6 +176,20 @@ export const BASE_MAPS = [
 ];
 
 // Map vierge pour l'éditeur
+// Arènes agrandies (×1,45) : voitures plus petites par rapport à l'arène, comme l'original.
+const ARENA_SCALE = 1.45;
+for (const m of BASE_MAPS) {
+  if (isFinite(m.water)) m.water *= ARENA_SCALE;
+  for (const o of m.objects) {
+    if (Array.isArray(o.points)) o.points = o.points.map(([x, y]) => [+(x * ARENA_SCALE).toFixed(2), +(y * ARENA_SCALE).toFixed(2)]);
+    for (const k of ['x', 'y', 'w', 'h']) if (typeof o[k] === 'number') o[k] = +(o[k] * ARENA_SCALE).toFixed(2);
+  }
+  for (const o of m.objects) if (o.type === 'car1' || o.type === 'car2') {
+    const c = car(o.type, o.x, m.objects.filter(q => q.type !== 'car1' && q.type !== 'car2'), o.y + 1);
+    if (isFinite(c.y)) { o.y = c.y; o.a = c.a; }
+  }
+}
+
 export function newMap() {
   const objects = [island(symTop([[0, 4.6], [3.5, 4.7], [7, 5], [10, 5.5]]), 1.2, 1)];
   return { name: '', theme: 'random', gravity: 1, water: 0, objects: [car('car1', -7.5, objects), car('car2', 7.5, objects), ...objects] };
