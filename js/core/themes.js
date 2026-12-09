@@ -22,4 +22,4 @@ export const THEMES = [
 export const themeById = id => THEMES.find(t => t.id === id) || THEMES[0];
 export const randomTheme = () => THEMES[(Math.random() * THEMES.length) | 0];
 
-export const COLORS = { red: '#ff4d4d', redDark: '#c21f3a', blue: '#2f7bff', blueDark: '#1b4fc2', ink: OUTLINE, paper: '#fff8e1' };
+export const COLORS = { red: '#ff5a4f', redDark: '#d23a32', blue: '#22b3f5', blueDark: '#0f86c2', ink: OUTLINE, skin: '#ffe2bf' };
