@@ -1,5 +1,5 @@
 {
- "version": "c9b1f1067f",
+ "version": "27db093527",
  "files": [
   "./",
   "css/style.css",
@@ -13,6 +13,7 @@
   "js/core/diag.js",
   "js/core/editor.js",
   "js/core/input.js",
+  "js/core/main.js",
   "js/core/registry.js",
   "js/core/render.js",
   "js/core/sound.js",

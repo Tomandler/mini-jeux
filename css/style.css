@@ -360,3 +360,11 @@ svg{display:block}
 }
 .pill.exit{overflow:hidden;isolation:isolate}
 .pill.exit .holdfill{position:absolute;inset:0;z-index:-1;background:#ffd23f;transform:scaleX(0);transform-origin:left;pointer-events:none}
+
+/* ======================================================================
+   RÉGLAGES : interrupteur de son
+   ===================================================================== */
+.big.sound{--b:var(--green);--d:var(--green-d)}
+.big.sound.off{--b:var(--slate);--d:var(--slate-d)}
+.big.sound svg{transition:transform .35s var(--spring)}
+.big.sound:active svg{transform:scale(1.25) rotate(-8deg)}

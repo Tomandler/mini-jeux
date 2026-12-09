@@ -3,6 +3,7 @@ import { score, store } from './core/store.js';
 import { randomTheme } from './core/themes.js';
 import { createStage } from './core/stage.js';
 import { bump, confetti, flash, reduced } from './core/anim.js';
+import { sfx, music, isMuted, setMuted } from './core/sound.js';
 
 const app = document.getElementById('app');
 const $ = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -36,9 +37,16 @@ const ICON = {
   home: `<svg viewBox="0 0 24 24"><path d="M3.5 11.2 12 4l8.5 7.2V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" fill="currentColor"/></svg>`,
   back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`,
   x: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`,
+  sound: `<svg viewBox="0 0 24 24"><path d="M3 9.5v5h3.8L12 19V5L6.8 9.5z" fill="#fff"/><path d="M15.2 8.6a5 5 0 0 1 0 6.8M17.8 5.9a9 9 0 0 1 0 12.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  mute: `<svg viewBox="0 0 24 24"><path d="M3 9.5v5h3.8L12 19V5L6.8 9.5z" fill="#fff"/><path d="M15.5 9.5l6 5M21.5 9.5l-6 5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>`,
   star: c => `<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" fill="${c}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/></svg>`,
 };
 const oneLine = s => s.replace('\n', ' ');
+// « tap » sur tout bouton des écrans d'interface (menu, feuilles, victoire) ; le son se déverrouille au 1er toucher (sound.js)
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest?.('.menu button, .sheet button, .win button');
+  if (b && !b.disabled) sfx('tap');
+}, true);
 
 // ---------- Transitions (volet circulaire) ----------
 let busy = false;
@@ -47,6 +55,7 @@ const CLIP = !!window.CSS?.supports?.('clip-path', 'circle(1px at 1px 1px)');
 async function transition(fn, { color = '#3d4350', from = null, splash = '', minHold = 0 } = {}) {
   if (busy) return;
   busy = true;
+  sfx('swoosh');
   const cov = $(`<div class="wipe" style="--w:${color}">${splash}</div>`);
   app.append(cov);
   const A = app.getBoundingClientRect();
@@ -61,6 +70,7 @@ async function transition(fn, { color = '#3d4350', from = null, splash = '', min
     const t0 = performance.now();
     await fn(async () => { const w = minHold - (performance.now() - t0); if (w > 0 && !rm) await sleep(w); });
   } catch (e) { console.error(e); }
+  sfx('swoosh', { pitch: 0.8, vol: 0.6 });
   try {
     const cx = A.width / 2, cy = A.height / 2, R2 = Math.hypot(cx, cy) + 4;
     if (rm) await cov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' }).finished;
@@ -102,6 +112,7 @@ function showMenu() {
   menu.querySelector('.gear').onclick = e => openSettings(e.currentTarget);
   app.prepend(menu);
   menuEl = menu;
+  music('menu');
   playScores(menu, seen, s);
   store.set('seenScore', s);
 }
@@ -119,7 +130,7 @@ function playScores(menu, seen, s) {
         const n = Math.min(to - from, 5);
         for (let k = 1; k <= n; k++) {
           await sleep(k === 1 ? 260 : 140);
-          b.textContent = Math.round(from + (to - from) * k / n); bump(b, 1.6);
+          b.textContent = Math.round(from + (to - from) * k / n); bump(b, 1.6); sfx('point', { pitch: 1 + k * 0.08, vol: 0.7 });
         }
         sparkle(pl, p === 'red' ? ['#ff5a4f', '#ffd23f', '#fff'] : ['#22b3f5', '#ffd23f', '#fff']);
         setTimeout(() => pl.classList.remove('cheer'), 900);
@@ -160,6 +171,7 @@ async function randomGame(menu, btn) {
       for (let k = 0; k < steps; k++) {
         cards.forEach(c => c.classList.remove('pick'));
         cards[k % n].classList.add('pick');
+        sfx('tap', { pitch: 0.8 + k / steps * 0.9, vol: 0.5 });
         await sleep(d); d *= f;
       }
       btn.classList.remove('rolling');
@@ -167,6 +179,7 @@ async function randomGame(menu, btn) {
     const c = cards[target];
     cards.forEach(x => x.classList.remove('pick'));
     c.classList.add('pick', 'chosen');
+    sfx('bumper');
     c.scrollIntoView?.({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
     await sleep(reduced() ? 60 : 420);
     launch(GAMES[target], 'start', c);
@@ -216,9 +229,21 @@ function openSettings(btn) {
   const { el, close } = sheet(`<h2>RÉGLAGES</h2>
     <div class="scorecard"><div class="sp">${PERSON(COL.red, { look: 1 })}<b>${s.red}</b></div><i></i><div class="sp">${PERSON(COL.blue, { look: -1 })}<b>${s.blue}</b></div></div>
     <div class="sheetbtns">
+      <button class="big btn3d sound"></button>
       <button class="big btn3d reset">REMETTRE À 0</button>
       <button class="close">Fermer</button>
     </div>`, { from: btn });
+  const snd = el.querySelector('.sound');
+  const paintSound = () => {
+    const off = isMuted();
+    snd.classList.toggle('off', off);
+    snd.innerHTML = (off ? ICON.mute : ICON.sound) + `<span>SON : ${off ? 'COUPÉ' : 'ACTIVÉ'}</span>`;
+  };
+  paintSound();
+  snd.onclick = () => {
+    setMuted(!isMuted()); paintSound(); bump(snd, 1.06);
+    if (!isMuted()) setTimeout(() => sfx('bumper'), 160); // le temps que l'audio se réveille
+  };
   const reset = el.querySelector('.reset');
   reset.onclick = () => {
     if (!reset.dataset.sure) { reset.dataset.sure = 1; reset.classList.add('danger'); reset.textContent = 'SÛR ? TOUCHE ENCORE'; bump(reset, 1.06); return; }
@@ -286,6 +311,7 @@ async function mountGame(g, mode, opts = {}, mod = null) {
     },
   };
   current = me;
+  music(mode === 'start' ? 'game' : 'menu');
   me.inst = mod[mode](host);
   // Appui LONG (0,7 s) pour quitter : évite de sortir par erreur en pleine partie.
   holdToQuit(pillExit, () => exit(pillExit));
@@ -313,6 +339,8 @@ function showWin(stage, player, total, { backLabel, replay, home }) {
     </div>
   </div>`);
   stage.hud.append(ov);
+  music(null);
+  sfx(isP ? 'win' : 'whistle');
   flash(stage, '#fff');
   if (isP) confetti(stage, player === 'red' ? ['#ff5a4f', '#ffd23f', '#ffffff', '#ff9a8f'] : ['#22b3f5', '#ffd23f', '#ffffff', '#8fe0ff']);
   if (prev) setTimeout(() => {

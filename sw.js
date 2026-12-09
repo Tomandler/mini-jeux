@@ -1,6 +1,6 @@
 // Service worker : met tout en cache à la 1re visite -> fonctionne ensuite sans internet.
 // VERSION est réécrite par tools/build-sw.js : un nouveau numéro = le téléphone télécharge la mise à jour.
-const VERSION = 'c9b1f1067f';
+const VERSION = '27db093527';
 const CACHE = 'duels-' + VERSION;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {

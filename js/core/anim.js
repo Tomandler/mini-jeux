@@ -29,6 +29,8 @@
 //   ex. poussière au sol : burst(stage, x, y, { colors:['#fff'], angle:-Math.PI/2, spread:2.4, gravity:300, size:6 })
 //   ex. onde de choc     : burst(stage, x, y, { shape:'ring', count:1, size:90, life:.4 })
 
+import { sfx } from './sound.js';
+
 const INK = '#1b1b2f';
 const PARTY = ['#ff5a4f', '#22b3f5', '#ffd23f', '#6dffb3', '#ff8fcf', '#ffffff'];
 const TAU = Math.PI * 2;
@@ -206,6 +208,7 @@ export async function countdown(stage) {
   const steps = [['3', '#fff'], ['2', '#fff'], ['1', '#fff'], ['GO !', '#ffd23f']];
   for (const [t, c] of steps) {
     const go = t === 'GO !';
+    sfx(go ? 'go' : 'count');
     const el = popText(stage, t, c, go ? 800 : 650);
     if (go) el.classList.add('go');
     const { w, h } = stage.size();
