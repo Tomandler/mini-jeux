@@ -46,8 +46,8 @@ const seg = (ctx, x1, y1, x2, y2, col, wdt = .16) => {
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = wdt + LW * 1.4; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
   ctx.strokeStyle = col; ctx.lineWidth = wdt; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
 };
-const teamCol = side => side < 0 ? COLORS.red : COLORS.blue;
-const teamDark = side => side < 0 ? COLORS.redDark : COLORS.blueDark;
+const teamCol = side => side < 0 ? COLORS.blue : COLORS.red;
+const teamDark = side => side < 0 ? COLORS.blueDark : COLORS.redDark;
 
 // ---------- Fond + sol (coordonnées écran) ----------
 export function drawField(ctx, theme, v, w, h, t) {

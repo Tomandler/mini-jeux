@@ -104,8 +104,8 @@ const SPIN_PROPS = [
     get: o => Math.abs(spinV(o)), set: (o, k) => { o.v = (Math.sign(spinV(o)) || 1) * k; } },
 ];
 export const TYPES = {
-  goalL: { label: 'But rouge', resize: 'wh', rotate: false, deletable: false, bounds: box, icon: goalIc('#ff5a4f'), limits: { w: [1.2, 6], h: [1.6, 9] } },
-  goalR: { label: 'But bleu', resize: 'wh', rotate: false, deletable: false, bounds: box, icon: goalIc('#22b3f5'), limits: { w: [1.2, 6], h: [1.6, 9] } },
+  goalL: { label: 'But (bleu y marque)', resize: 'wh', rotate: false, deletable: false, bounds: box, icon: goalIc('#22b3f5'), limits: { w: [1.2, 6], h: [1.6, 9] } },
+  goalR: { label: 'But (rouge y marque)', resize: 'wh', rotate: false, deletable: false, bounds: box, icon: goalIc('#ff5a4f'), limits: { w: [1.2, 6], h: [1.6, 9] } },
   ball:  { label: 'Ballon', resize: 'none', rotate: false, deletable: false, bounds: () => ({ hw: .5, hh: .5 }),
     icon: ic(`<circle cx="20" cy="20" r="13" fill="#fff" ${st}/><path d="M20 13 l6 4.5 -2.3 7 h-7.4 l-2.3 -7z" fill="#1b1b2f"/>`) },
   r1: { label: 'Rouge 1', resize: 'none', rotate: false, deletable: false, bounds: player, icon: manIc('#ff5a4f') },
