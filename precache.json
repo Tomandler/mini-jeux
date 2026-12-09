@@ -1,5 +1,5 @@
 {
- "version": "18c1ca45d8",
+ "version": "c9b1f1067f",
  "files": [
   "./",
   "css/style.css",
@@ -24,11 +24,7 @@
   "js/games/ballgames/index.js",
   "js/games/ballgames/maps.js",
   "js/games/ballgames/physics.js",
-  "js/games/crashit/common.js",
-  "js/games/crashit/defs.js",
   "js/games/crashit/index.js",
-  "js/games/crashit/maps.js",
-  "js/games/crashit/physics.js",
   "js/main.js",
   "js/vendor/LICENSE.txt",
   "js/vendor/planck.mjs",
