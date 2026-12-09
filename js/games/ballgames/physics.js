@@ -6,10 +6,10 @@ import { HALF, CEIL, FEET, BALLS, DEFAULT_BALL, goalGeom, seesawStand, SEESAW_TI
 export const TUNE = {
   G: 22,              // gravité de base (m/s²), multipliée par map.gravity
   JUMP_V: 10.8,       // vitesse verticale au saut
-  JUMP_FWD: .6,       // poussée vers l'avant au saut (ancien : 1.4)
+  JUMP_FWD: .9,       // poussée vers l'avant au saut (ancien : 1.4)
   JUMP_KEEP: .25,     // part de la vitesse horizontale conservée au saut (ancien : .4)
   HOMING: .3, ROAM: 3.5, // au-delà de ROAM m de sa place, les sauts ramènent le joueur vers sa zone
-  SPIN: 3.5,          // rotation arrière au saut (rad/s) (ancien : 9)
+  SPIN: 6,          // rotation arrière au saut (rad/s) (ancien : 9)
   KICK_SPEED: 22,     // moteur de hanche pendant le coup de pied (rad/s)
   KICK_TORQUE: 240,
   KICK_MIN: .22,      // durée mini d'un coup de pied (un tap = un vrai coup)
@@ -17,13 +17,13 @@ export const TUNE = {
   HOLD_GAIN: 18, HOLD_TORQUE: 160,
   UP_KP: 70, UP_KD: 11, UP_MAX: 120, // couple de redressement au sol
   AIR_KD: 1.5,        // amortissement de la rotation en l'air (ancien : .6)
-  AIR_KP: 5,          // rappel vers la verticale en l'air : on retombe sur les pieds (ancien : 0)
+  AIR_KP: 2.5,          // rappel vers la verticale en l'air : on retombe sur les pieds (ancien : 0)
   BLOCK_DAMP: .6,     // le corps (tronc, tête, jambe d'appui) amortit le ballon qui le touche (ancien : 1 = rebond intact)
   HOME_V: 1.7, HOME_ACC: 7, HOME_DEAD: .9, // au sol, le joueur revient doucement vers sa place (ancien : 0 = rien)
   BUMP_V: 13, TRAMP_V: 17,
   BALL_MAX: 32, BODY_MAX: 26, SPIN_MAX: 24,
   JUMP_CD: .32, JUMP_BUFFER: .12,
-  KICK_REACH: .32, KICK_BOOST: 5.5, KICK_GAIN: .7, KICK_MINV: 11, KICK_MAXV: 19, KICK_FWD: .6, KICK_UP: .55,
+  KICK_REACH: .32, KICK_BOOST: 5.5, KICK_GAIN: .7, KICK_MINV: 11, KICK_MAXV: 21, KICK_FWD: .6, KICK_UP: .55,
   ASSIST: { cage: 0, beach: 0, hoop: .85, posts: .85 }, AIM_NOISE: .12, BALL_DENSITY: 1,
   // Deux jambes distinctes : jambe d'appui (pivot, reste plantée) + jambe de frappe (moteur de hanche). false = ancien bonhomme à une jambe.
   stanceLeg: true,
@@ -31,7 +31,7 @@ export const TUNE = {
   ST_GAIN: 14, ST_TORQUE: 420, // ressort/moteur qui ramène la jambe d'appui à la verticale
   // balancement : debout, le joueur vacille doucement d'avant en arrière ; le saut part du côté où il penche
   sway: true, swayAmp: .17, swayPeriod: 1.25, // amplitude (rad, ~10°) et période (s) ; chaque joueur est déphasé
-  leanJump: 1.0,      // m/s ajoutés au saut quand il penche à fond vers l'avant (négatif = vers l'arrière)
+  leanJump: 1.6,      // m/s ajoutés au saut quand il penche à fond vers l'avant (négatif = vers l'arrière)
   magnet: 1.8, magnetV: 1.8, // aimant doux vers le ballon (m/s² max, vitesse max induite m/s) ; 0 = désactivé ; moitié moins pour le joueur arrière
   ST_SHARE: .3,       // part du couple de redressement reçue par la jambe d'appui
   STUCK_T: 4.5, STUCK_D: .6, UNTOUCHED: 12,
