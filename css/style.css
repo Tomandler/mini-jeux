@@ -571,3 +571,4 @@ svg{display:block}
 .big.sound.off{--b:var(--slate);--d:var(--slate-d)}
 .big.sound svg{transition:transform .35s var(--spring)}
 .big.sound:active svg{transform:scale(1.25) rotate(-8deg)}
+#app:has(.gamescreen){background:transparent}

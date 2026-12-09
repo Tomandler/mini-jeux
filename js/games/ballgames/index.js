@@ -82,6 +82,8 @@ function start(host) {
   function buildRound() {
     map = pickMap();
     theme = pickTheme(map, round === 0);
+    // bandes hors zone d'affichage (encoche) : couleur ciel / terrain au lieu de blanc
+    document.documentElement.style.background = `linear-gradient(${theme.sky[0]}, ${theme.sky[1]} 80%, ${theme.ground} 80%)`;
     lastThemeId = theme.id;
     sim = createSim(map);
     round++;
@@ -422,7 +424,7 @@ function start(host) {
     destroy() {
       if (dead) return;
       dead = true;
-      lp.stop(); zones.destroy(); remove(); probe.remove();
+      lp.stop(); zones.destroy(); remove(); probe.remove(); document.documentElement.style.background = '';
       for (const id of timers) clearTimeout(id); timers.clear();
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku);
       sim = null;

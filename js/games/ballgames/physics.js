@@ -163,6 +163,7 @@ export function createSim(map, opts = {}) {
 
   function makePlayer(team, num, x, y, g) {
     const face = team === 'red' ? 1 : -1;
+    if (T.stanceLeg) y += .18; // jambes allongées (×1,3) : on remonte le joueur pour que les pieds touchent le sol
     const fix = (d, f, ud) => ({ density: d, friction: f, restitution: .1, filterGroupIndex: -g, filterCategoryBits: CAT_PLAYER, userData: ud });
     const p = { team, num, face, home: { x, y }, grounded: false, wasGrounded: false, cd: 0, buffer: 0, kickT: 0, airT: 0, lowT: 0,
       kicking: false, phase: g * 2.4, lastY: y, vyPrev: 0, lastKick: -1 };
@@ -182,15 +183,15 @@ export function createSim(map, opts = {}) {
     }
     // jambe d'appui (derrière) : lourde, adhérente, hanche serrée ramenée à la verticale
     const sx = x - face * .09, kx = x + face * .09;
-    p.stance = world.createBody({ type: 'dynamic', position: Vec2(sx, y - .65), allowSleep: false, angularDamping: .2 });
-    p.stance.createFixture(new Box(.14, .46, Vec2(0, -.02), 0), fix(2.2, 1.2, { kind: 'player', p, part: 'stance' }));
-    p.stance.createFixture(new Box(.22, .1, Vec2(face * .05, -.46), 0), fix(3, 1.8, { kind: 'player', p, part: 'stancefoot' }));
+    p.stance = world.createBody({ type: 'dynamic', position: Vec2(sx, y - .83), allowSleep: false, angularDamping: .2 });
+    p.stance.createFixture(new Box(.14, .6, Vec2(0, -.02), 0), fix(2.2, 1.2, { kind: 'player', p, part: 'stance' }));
+    p.stance.createFixture(new Box(.22, .1, Vec2(face * .05, -.6), 0), fix(3, 1.8, { kind: 'player', p, part: 'stancefoot' }));
     p.stanceHip = hipJoint(p.stance, sx, -T.ST_LIM, T.ST_LIM);
     p.stanceHip.setMaxMotorTorque(T.ST_TORQUE);
     // jambe de frappe (devant) : moteur de hanche
-    p.leg = world.createBody({ type: 'dynamic', position: Vec2(kx, y - .65), allowSleep: false, angularDamping: .2 });
-    p.leg.createFixture(new Box(.14, .46, Vec2(0, -.02), 0), fix(1.3, .8, { kind: 'player', p, part: 'leg' }));
-    p.leg.createFixture(new Box(.22, .1, Vec2(face * .06, -.46), 0), fix(2, 1.2, { kind: 'player', p, part: 'foot' }));
+    p.leg = world.createBody({ type: 'dynamic', position: Vec2(kx, y - .83), allowSleep: false, angularDamping: .2 });
+    p.leg.createFixture(new Box(.14, .6, Vec2(0, -.02), 0), fix(1.3, .8, { kind: 'player', p, part: 'leg' }));
+    p.leg.createFixture(new Box(.22, .1, Vec2(face * .06, -.6), 0), fix(2, 1.2, { kind: 'player', p, part: 'foot' }));
     p.hip = hipJoint(p.leg, kx, lo, hi);
     p.bodies = [p.torso, p.stance, p.leg];
     return p;

@@ -275,6 +275,7 @@ export function drawPlayer(ctx, team, outfit, torso, leg, face, ex = {}) {
   // jambes : ex.stance = { x, y, a } (jambe d'appui, dessinée derrière) + leg = jambe de frappe ; sans ex.stance : ancienne jambe unique
   if (ex.stance) {
     const twoLegs = (p, shade) => part(p, () => {
+      ctx.scale(1, 1.3); // jambes ×1,3 (cf. physics.js)
       outlined(ctx, COLORS.skin, LW, c => rrect(c, -.14, -.42, .28, .62, .12));
       ctx.fillStyle = '#fff'; ctx.fillRect(-.12, -.38, .24, .14);
       ctx.fillStyle = dark; ctx.fillRect(-.12, -.27, .24, .05);
