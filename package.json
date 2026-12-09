@@ -1,0 +1,6 @@
+{
+  "devDependencies": {
+    "planck": "^1.5.1",
+    "playwright": "^1.65.2"
+  }
+}

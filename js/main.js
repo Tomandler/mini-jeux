@@ -62,7 +62,7 @@ function openSettings() {
 //   theme   : thème tiré au hasard   | onWin(player) : fin de partie, +1 au score cumulé
 //   setScore(red, blue) : affiche le score de la manche | exit() : retour menu
 let current = null;
-async function runGame(g, mode) {
+async function runGame(g, mode, opts = {}) {
   const stage = createStage(app);
   const pillScore = $(`<div class="pill score"><span class="r">0</span>•<span class="b">0</span></div>`);
   const pillExit = $(`<button class="pill exit">QUITTER</button>`);
@@ -70,21 +70,28 @@ async function runGame(g, mode) {
   if (mode !== 'start') pillScore.remove();
   const mod = (await g.load()).default;
   const host = {
-    stage, theme: randomTheme(), exit, gameId: g.id,
+    stage, theme: randomTheme(), exit, gameId: g.id, opts,
+    // éditeur -> tester la map en cours, puis revenir dans l'éditeur avec cette map
+    test(map) { leave(); runGame(g, 'start', { map, back: () => runGame(g, 'editor', { map }) }); },
     setScore(r, b) { pillScore.querySelector('.r').textContent = r; pillScore.querySelector('.b').textContent = b; },
     onWin(player) {
-      score.add(player);
+      if (!opts.map) score.add(player); // une partie de test ne compte pas au score cumulé
       stage.hud.append($(`<div class="win ${player}"><div>${player === 'red' ? 'ROUGE' : 'BLEU'}<br>GAGNE !</div></div>`));
       setTimeout(exit, 2200);
     },
   };
-  current = { stage, inst: mod[mode](host) };
+  current = { stage, inst: mod[mode](host), back: opts.back };
   pillExit.onclick = exit;
 }
+function leave() {
+  if (!current) return null;
+  current.inst?.destroy?.(); current.stage.destroy();
+  const back = current.back; current = null;
+  return back;
+}
 function exit() {
-  if (!current) return;
-  current.inst?.destroy?.(); current.stage.destroy(); current = null;
-  showMenu();
+  const back = leave();
+  if (back) back(); else showMenu();
 }
 
 showMenu();

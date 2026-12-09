@@ -2,7 +2,7 @@
 // À relancer après chaque modification : node tools/build-sw.js
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const root = path.join(__dirname, '..');
-const skip = new Set(['tools', 'node_modules', '.git']);
+const skip = new Set(['tools', 'node_modules', '.git', 'package.json', 'package-lock.json', 'README.md', 'LICENSE']);
 const files = [];
 (function walk(d) {
   for (const f of fs.readdirSync(d)) {

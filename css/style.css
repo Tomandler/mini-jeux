@@ -61,3 +61,7 @@ svg{display:block}
 .win.red div{background:var(--red)}.win.blue div{background:var(--blue)}
 @keyframes pop{from{opacity:0;transform:scale(.8)}}
 .soon{position:absolute;inset:0;display:grid;place-items:center;font-size:60px;color:#fff;background:var(--bar)}
+.poptext{position:absolute;left:50%;top:45%;font-size:min(16vw,16vh,90px);line-height:1;white-space:nowrap;pointer-events:none;
+  -webkit-text-stroke:0;text-shadow:0 0 0 #1b1b2f,-4px -4px 0 #1b1b2f,4px -4px 0 #1b1b2f,-4px 4px 0 #1b1b2f,4px 4px 0 #1b1b2f,0 8px 0 #1b1b2f}
+.confetto{position:absolute;top:0;width:10px;height:16px;border-radius:2px;pointer-events:none}
+.flash{position:absolute;inset:0;pointer-events:none}

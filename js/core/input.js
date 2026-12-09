@@ -1,39 +1,43 @@
-// Deux gros boutons (un par joueur) avec multi-touch. Un bouton = un doigt.
-// state.red / state.blue = true tant que le bouton est tenu.
-// onPress(player) est appelé à l'appui, onRelease(player) au relâchement.
-export function createButtons(root) {
-  const state = { red: false, blue: false };
-  const handlers = { press: [], release: [] };
-  const els = {};
-  const bar = document.createElement('div');
-  bar.className = 'pad';
-  for (const p of ['red', 'blue']) {
-    const b = document.createElement('div');
-    b.className = 'padbtn ' + p;
-    b.innerHTML = '<span>' + (p === 'red' ? 'ROUGE' : 'BLEU') + '</span>';
-    const down = e => {
-      e.preventDefault();
-      b.setPointerCapture?.(e.pointerId);
-      if (!state[p]) { state[p] = true; b.classList.add('on'); handlers.press.forEach(h => h(p)); }
-    };
-    const up = e => {
-      e.preventDefault();
-      if (state[p]) { state[p] = false; b.classList.remove('on'); handlers.release.forEach(h => h(p)); }
-    };
-    b.addEventListener('pointerdown', down);
-    b.addEventListener('pointerup', up);
-    b.addEventListener('pointercancel', up);
-    b.addEventListener('lostpointercapture', up);
-    els[p] = b;
-  }
-  // rouge à gauche, bleu à droite
-  bar.append(els.red, els.blue);
-  root.append(bar);
+// Zones tactiles multi-touch dans le repère paysage de la scène.
+// zones : [{ id, hit(x, y, W, H) -> bool }]  -> state[id] = true tant qu'un doigt est dessus.
+// Chaque doigt reste attaché à la zone où il s'est posé (pas de "glissement" vers l'autre joueur).
+export function createZones(stage, zones) {
+  const state = {}, owner = new Map(), counts = {};
+  const press = [], release = [];
+  zones.forEach(z => { state[z.id] = false; counts[z.id] = 0; });
+  const set = (id, d) => {
+    counts[id] += d;
+    const on = counts[id] > 0;
+    if (on !== state[id]) { state[id] = on; (on ? press : release).forEach(h => h(id)); }
+  };
+  const down = e => {
+    if (e.target.closest('.pill,.ui')) return;
+    const { x, y } = stage.toLocal(e.clientX, e.clientY);
+    const { w, h } = stage.size();
+    const z = zones.find(z => z.hit(x, y, w, h));
+    if (!z) return;
+    e.preventDefault();
+    owner.set(e.pointerId, z.id);
+    set(z.id, 1);
+  };
+  const up = e => {
+    const id = owner.get(e.pointerId);
+    if (id === undefined) return;
+    owner.delete(e.pointerId);
+    set(id, -1);
+  };
+  const el = stage.el;
+  el.addEventListener('pointerdown', down);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
   return {
     state,
-    onPress: h => handlers.press.push(h),
-    onRelease: h => handlers.release.push(h),
-    destroy: () => bar.remove(),
-    el: bar,
+    onPress: h => press.push(h),
+    onRelease: h => release.push(h),
+    destroy() {
+      el.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    },
   };
 }
