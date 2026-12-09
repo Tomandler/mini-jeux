@@ -6,7 +6,7 @@ import { HALF, CEIL, FEET, BALLS, DEFAULT_BALL, goalGeom, seesawStand, SEESAW_TI
 export const TUNE = {
   G: 22,              // gravité de base (m/s²), multipliée par map.gravity
   JUMP_V: 10.8,       // vitesse verticale au saut
-  JUMP_FWD: .9,       // poussée vers l'avant au saut (ancien : 1.4)
+  JUMP_FWD: .3,       // poussée vers l'avant au saut (ancien : 1.4)
   JUMP_KEEP: .25,     // part de la vitesse horizontale conservée au saut (ancien : .4)
   HOMING: .3, ROAM: 3.5, // au-delà de ROAM m de sa place, les sauts ramènent le joueur vers sa zone
   SPIN: 6,          // rotation arrière au saut (rad/s) (ancien : 9)
@@ -19,20 +19,20 @@ export const TUNE = {
   AIR_KD: 1.5,        // amortissement de la rotation en l'air (ancien : .6)
   AIR_KP: 2.5,          // rappel vers la verticale en l'air : on retombe sur les pieds (ancien : 0)
   BLOCK_DAMP: .6,     // le corps (tronc, tête, jambe d'appui) amortit le ballon qui le touche (ancien : 1 = rebond intact)
-  HOME_V: 1.7, HOME_ACC: 7, HOME_DEAD: .9, // au sol, le joueur revient doucement vers sa place (ancien : 0 = rien)
+  HOME_V: 0, HOME_ACC: 7, HOME_DEAD: .9, // au sol, le joueur revient doucement vers sa place (ancien : 0 = rien)
   BUMP_V: 13, TRAMP_V: 17,
   BALL_MAX: 32, BODY_MAX: 26, SPIN_MAX: 24,
   JUMP_CD: .32, JUMP_BUFFER: .12,
   KICK_REACH: .32, KICK_BOOST: 5.5, KICK_GAIN: .7, KICK_MINV: 11, KICK_MAXV: 21, KICK_FWD: .6, KICK_UP: .55,
-  ASSIST: { cage: 0, beach: 0, hoop: .85, posts: .85 }, AIM_NOISE: .12, BALL_DENSITY: 1,
+  ASSIST: { cage: 0, beach: 0, hoop: .85, posts: .85 }, AIM_NOISE: .3, KICK_SLOP: .35, KICK_BIAS: 2.5, BALL_DENSITY: 1,
   // Deux jambes distinctes : jambe d'appui (pivot, reste plantée) + jambe de frappe (moteur de hanche). false = ancien bonhomme à une jambe.
   stanceLeg: true,
   ST_LIM: .3,         // débattement de la hanche d'appui (rad)
   ST_GAIN: 14, ST_TORQUE: 420, // ressort/moteur qui ramène la jambe d'appui à la verticale
   // balancement : debout, le joueur vacille doucement d'avant en arrière ; le saut part du côté où il penche
-  sway: true, swayAmp: .17, swayPeriod: 1.25, // amplitude (rad, ~10°) et période (s) ; chaque joueur est déphasé
+  sway: true, swayAmp: .38, swayPeriod: 1.25, // amplitude (rad, ~10°) et période (s) ; chaque joueur est déphasé
   leanJump: 1.6,      // m/s ajoutés au saut quand il penche à fond vers l'avant (négatif = vers l'arrière)
-  magnet: 1.8, magnetV: 1.8, // aimant doux vers le ballon (m/s² max, vitesse max induite m/s) ; 0 = désactivé ; moitié moins pour le joueur arrière
+  magnet: 0, magnetV: 1.8, // aimant doux vers le ballon (m/s² max, vitesse max induite m/s) ; 0 = désactivé ; moitié moins pour le joueur arrière
   ST_SHARE: .3,       // part du couple de redressement reçue par la jambe d'appui
   STUCK_T: 4.5, STUCK_D: .6, UNTOUCHED: 12,
 };
@@ -260,6 +260,8 @@ export function createSim(map, opts = {}) {
             }
           }
         }
+        // frappe un peu imprécise + légèrement aimantée vers le but adverse
+        vx = vx * (1 + (rand() - .5) * T.KICK_SLOP) + p.face * T.KICK_BIAS; vy *= 1 + (rand() - .5) * T.KICK_SLOP;
         ball.setLinearVelocity(Vec2(vx, vy));
         events.push({ type: 'kick', p, x: bp.x, y: bp.y, s: sp, vx, vy, assisted: !!(tg && assist > 0 && vx * p.face > 0) });
         continue;
@@ -305,7 +307,7 @@ export function createSim(map, opts = {}) {
     for (const b of p.bodies) for (let ce = b.getContactList(); ce; ce = ce.next) {
       const c = ce.contact; if (!c.isTouching()) continue;
       const ou = udOf(c.getFixtureA().getBody() === b ? c.getFixtureB() : c.getFixtureA());
-      if (ou.kind === 'ball') continue;
+      if (ou.kind === 'ball' || ou.kind === 'player') continue; // pas de saut en appui sur un joueur (pas de double saut)
       return true;
     }
     return false;
@@ -416,6 +418,11 @@ export function createSim(map, opts = {}) {
       for (const q of players) { const t = q.torso.getPosition(); if (Math.hypot(t.x - p.x, t.y - p.y) < 3) near = true; }
       if ((still > T.STUCK_T && !near) || still > T.STUCK_T * 2 || time - lastTouch > T.UNTOUCHED) relaunch();
     }
+    // ballon sorti au-dessus d'une cage : remis au milieu
+    if (style === 'cage' || style === 'beach') {
+      const bq = ball.getPosition();
+      for (const g of goals) { const o = g.o; if (Math.abs(bq.x - o.x) < o.w / 2 + .2 && bq.y > o.y + o.h / 2 + .3) { relaunch(); break; } }
+    }
   }
 
   function clampAll() {
@@ -443,10 +450,12 @@ export function createSim(map, opts = {}) {
     events.push({ type: 'respawn', p, x, y });
   }
 
+  const kickoff = () => ball.setLinearVelocity(Vec2((rand() < .5 ? -1 : 1) * (2 + rand() * 1.5), 0));
+  kickoff(); // coup d'envoi : le ballon part un peu vers un camp au hasard
   function relaunch(x = ballSpawn.x, y = Math.max(ballSpawn.y, 6)) {
     const o = ball.getPosition();
     events.push({ type: 'relaunch', x: isFinite(o.x) ? o.x : x, y: isFinite(o.y) ? o.y : y, nx: x, ny: y });
-    ball.setTransform(Vec2(x, y), 0); ball.setLinearVelocity(Vec2((rand() - .5) * 3, 0)); ball.setAngularVelocity(0);
+    ball.setTransform(Vec2(x, y), 0); kickoff(); ball.setAngularVelocity(0);
     ballPrev.x = x; ballPrev.y = y; anchor.x = x; anchor.y = y; anchor.t = time; lastTouch = time;
   }
 

@@ -43,7 +43,7 @@ function start(host) {
     const key = w + 'x' + h + stage.rotated; if (key === lastSize) return; lastSize = key;
     const cs = getComputedStyle(probe), px = k => parseFloat(cs[k]) || 0;
     const m = Math.max(...(stage.rotated ? [px('paddingTop'), px('paddingBottom')] : [px('paddingLeft'), px('paddingRight')])) * .8;
-    setSafe(m, m);
+    setSafe(m * 2, m * 2); // bandes latérales ×2 (terrain raccourci)
   }
 
   // ----- Maps -----
