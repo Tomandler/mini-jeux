@@ -6,30 +6,48 @@ import { HALF, CEIL, FEET, BALLS, DEFAULT_BALL, goalGeom, seesawStand, SEESAW_TI
 export const TUNE = {
   G: 22,              // gravité de base (m/s²), multipliée par map.gravity
   JUMP_V: 10.8,       // vitesse verticale au saut
-  JUMP_FWD: 1.4,      // poussée vers l'avant au saut
+  JUMP_FWD: .6,       // poussée vers l'avant au saut (ancien : 1.4)
+  JUMP_KEEP: .25,     // part de la vitesse horizontale conservée au saut (ancien : .4)
   HOMING: .3, ROAM: 3.5, // au-delà de ROAM m de sa place, les sauts ramènent le joueur vers sa zone
-  SPIN: 9,            // rotation arrière au saut (rad/s)
+  SPIN: 3.5,          // rotation arrière au saut (rad/s) (ancien : 9)
   KICK_SPEED: 22,     // moteur de hanche pendant le coup de pied (rad/s)
   KICK_TORQUE: 240,
   KICK_MIN: .22,      // durée mini d'un coup de pied (un tap = un vrai coup)
   KICK_ANGLE: 2.2,    // amplitude max de la jambe
   HOLD_GAIN: 18, HOLD_TORQUE: 160,
   UP_KP: 70, UP_KD: 11, UP_MAX: 120, // couple de redressement au sol
-  AIR_KD: .6,         // léger amortissement de la rotation en l'air
+  AIR_KD: 1.5,        // amortissement de la rotation en l'air (ancien : .6)
+  AIR_KP: 5,          // rappel vers la verticale en l'air : on retombe sur les pieds (ancien : 0)
+  BLOCK_DAMP: .6,     // le corps (tronc, tête, jambe d'appui) amortit le ballon qui le touche (ancien : 1 = rebond intact)
+  HOME_V: 1.7, HOME_ACC: 7, HOME_DEAD: .9, // au sol, le joueur revient doucement vers sa place (ancien : 0 = rien)
   BUMP_V: 13, TRAMP_V: 17,
   BALL_MAX: 32, BODY_MAX: 26, SPIN_MAX: 24,
   JUMP_CD: .32, JUMP_BUFFER: .12,
-  KICK_REACH: .32, KICK_BOOST: 7, KICK_GAIN: .7, KICK_MINV: 12, KICK_MAXV: 22, KICK_FWD: .6, KICK_UP: .55,
+  KICK_REACH: .32, KICK_BOOST: 5.5, KICK_GAIN: .7, KICK_MINV: 11, KICK_MAXV: 19, KICK_FWD: .6, KICK_UP: .55,
   ASSIST: { cage: 0, beach: 0, hoop: .85, posts: .85 }, AIM_NOISE: .12, BALL_DENSITY: 1,
+  // Deux jambes distinctes : jambe d'appui (pivot, reste plantée) + jambe de frappe (moteur de hanche). false = ancien bonhomme à une jambe.
+  stanceLeg: true,
+  ST_LIM: .3,         // débattement de la hanche d'appui (rad)
+  ST_GAIN: 14, ST_TORQUE: 420, // ressort/moteur qui ramène la jambe d'appui à la verticale
+  // balancement : debout, le joueur vacille doucement d'avant en arrière ; le saut part du côté où il penche
+  sway: true, swayAmp: .17, swayPeriod: 1.25, // amplitude (rad, ~10°) et période (s) ; chaque joueur est déphasé
+  leanJump: 1.0,      // m/s ajoutés au saut quand il penche à fond vers l'avant (négatif = vers l'arrière)
+  magnet: 1.8, magnetV: 1.8, // aimant doux vers le ballon (m/s² max, vitesse max induite m/s) ; 0 = désactivé ; moitié moins pour le joueur arrière
+  ST_SHARE: .3,       // part du couple de redressement reçue par la jambe d'appui
   STUCK_T: 4.5, STUCK_D: .6, UNTOUCHED: 12,
 };
 
+// valeurs de l'ancien jeu : appliquées quand stanceLeg === false (retour arrière exact)
+const LEGACY = { magnet: 0, sway: false, leanJump: 0, JUMP_FWD: 1.4, JUMP_KEEP: .4, SPIN: 9, AIR_KD: .6, AIR_KP: 0, BLOCK_DAMP: 1, HOME_V: 0, KICK_MINV: 12, KICK_MAXV: 22, KICK_BOOST: 7 };
 const CAT_STATIC = 1, CAT_BALL = 2, CAT_PLAYER = 4, CAT_OBJ = 8;
 const wrap = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 export function createSim(map, opts = {}) {
-  const T = { ...TUNE, ...(opts.tune || {}) };
+  const stanceOn = (opts.tune && opts.tune.stanceLeg !== undefined ? opts.tune.stanceLeg : TUNE.stanceLeg);
+  const T = { ...TUNE, ...(stanceOn ? {} : LEGACY), ...(opts.tune || {}) };
+  // paniers / poteaux (visée assistée) : on garde la frappe d'avant, déjà dure à placer
+  if (stanceOn && (T.ASSIST[map.goal || 'cage'] || 0) > 0) Object.assign(T, { KICK_MINV: 12, KICK_MAXV: 22, KICK_BOOST: 7, BLOCK_DAMP: 1 }, opts.tune || {});
   const rand = opts.rand || Math.random;
   const gScale = map.gravity || 1;
   const world = new World({ gravity: Vec2(0, -T.G * gScale) });
@@ -147,17 +165,34 @@ export function createSim(map, opts = {}) {
     const face = team === 'red' ? 1 : -1;
     const fix = (d, f, ud) => ({ density: d, friction: f, restitution: .1, filterGroupIndex: -g, filterCategoryBits: CAT_PLAYER, userData: ud });
     const p = { team, num, face, home: { x, y }, grounded: false, wasGrounded: false, cd: 0, buffer: 0, kickT: 0, airT: 0, lowT: 0,
-      kicking: false, lastY: y, vyPrev: 0, lastKick: -1 };
+      kicking: false, phase: g * 2.4, lastY: y, vyPrev: 0, lastKick: -1 };
     p.torso = world.createBody({ type: 'dynamic', position: Vec2(x, y + .25), allowSleep: false, angularDamping: .2 });
     p.torso.createFixture(new Box(.3, .5), fix(1, .5, { kind: 'player', p, part: 'torso' }));
     p.torso.createFixture(new Circle(Vec2(0, .82), .38), fix(.8, .5, { kind: 'player', p, part: 'head' }));
-    p.leg = world.createBody({ type: 'dynamic', position: Vec2(x, y - .65), allowSleep: false, angularDamping: .2 });
-    p.leg.createFixture(new Box(.17, .46, Vec2(0, -.02), 0), fix(1.5, .8, { kind: 'player', p, part: 'leg' }));
-    p.leg.createFixture(new Box(.24, .1, Vec2(face * .06, -.46), 0), fix(2, 1.2, { kind: 'player', p, part: 'foot' }));
     const lo = face > 0 ? -.3 : -T.KICK_ANGLE, hi = face > 0 ? T.KICK_ANGLE : .3;
-    p.hip = world.createJoint(new RevoluteJoint({ enableMotor: true, maxMotorTorque: T.HOLD_TORQUE, motorSpeed: 0, enableLimit: true, lowerAngle: lo, upperAngle: hi },
-      p.torso, p.leg, Vec2(x, y - .23)));
-    p.bodies = [p.torso, p.leg];
+    const hipJoint = (b, hx, l, u) => world.createJoint(new RevoluteJoint({ enableMotor: true, maxMotorTorque: T.HOLD_TORQUE, motorSpeed: 0, enableLimit: true, lowerAngle: l, upperAngle: u },
+      p.torso, b, Vec2(hx, y - .23)));
+    if (!T.stanceLeg) {
+      p.leg = world.createBody({ type: 'dynamic', position: Vec2(x, y - .65), allowSleep: false, angularDamping: .2 });
+      p.leg.createFixture(new Box(.17, .46, Vec2(0, -.02), 0), fix(1.5, .8, { kind: 'player', p, part: 'leg' }));
+      p.leg.createFixture(new Box(.24, .1, Vec2(face * .06, -.46), 0), fix(2, 1.2, { kind: 'player', p, part: 'foot' }));
+      p.hip = hipJoint(p.leg, x, lo, hi);
+      p.bodies = [p.torso, p.leg];
+      return p;
+    }
+    // jambe d'appui (derrière) : lourde, adhérente, hanche serrée ramenée à la verticale
+    const sx = x - face * .09, kx = x + face * .09;
+    p.stance = world.createBody({ type: 'dynamic', position: Vec2(sx, y - .65), allowSleep: false, angularDamping: .2 });
+    p.stance.createFixture(new Box(.14, .46, Vec2(0, -.02), 0), fix(2.2, 1.2, { kind: 'player', p, part: 'stance' }));
+    p.stance.createFixture(new Box(.22, .1, Vec2(face * .05, -.46), 0), fix(3, 1.8, { kind: 'player', p, part: 'stancefoot' }));
+    p.stanceHip = hipJoint(p.stance, sx, -T.ST_LIM, T.ST_LIM);
+    p.stanceHip.setMaxMotorTorque(T.ST_TORQUE);
+    // jambe de frappe (devant) : moteur de hanche
+    p.leg = world.createBody({ type: 'dynamic', position: Vec2(kx, y - .65), allowSleep: false, angularDamping: .2 });
+    p.leg.createFixture(new Box(.14, .46, Vec2(0, -.02), 0), fix(1.3, .8, { kind: 'player', p, part: 'leg' }));
+    p.leg.createFixture(new Box(.22, .1, Vec2(face * .06, -.46), 0), fix(2, 1.2, { kind: 'player', p, part: 'foot' }));
+    p.hip = hipJoint(p.leg, kx, lo, hi);
+    p.bodies = [p.torso, p.stance, p.leg];
     return p;
   }
 
@@ -171,6 +206,7 @@ export function createSim(map, opts = {}) {
       if (u.kind === 'ball' && v.kind === 'player') {
         lastTouch = time;
         if ((v.part === 'leg' || v.part === 'foot') && v.p.kicking) queue.push({ kind: 'kick', p: v.p });
+        else if (T.BLOCK_DAMP < 1) queue.push({ kind: 'block' });
       }
     }
   });
@@ -188,6 +224,11 @@ export function createSim(map, opts = {}) {
   const setPlayerVel = (p, vx, vy) => { for (const b of p.bodies) b.setLinearVelocity(Vec2(vx, vy)); };
   function applyQueue() {
     for (const q of queue) {
+      if (q.kind === 'block') {
+        // corps qui bloque : le ballon perd de la vitesse au contact (un défenseur bien placé arrête / dégage)
+        if (time - lastBlock > .08) { lastBlock = time; const v = ball.getLinearVelocity(); ball.setLinearVelocity(Vec2(v.x * T.BLOCK_DAMP, v.y * T.BLOCK_DAMP)); }
+        continue;
+      }
       if (q.kind === 'kick') {
         // le ballon part dans le sens du pied (+ un peu vers l'avant et vers le haut) : frappe vive et lisible
         const p = q.p;
@@ -274,8 +315,9 @@ export function createSim(map, opts = {}) {
     let dx = ux * .35, dy = .65 + uy * .35; const k = Math.max(.6, Math.hypot(dx, dy)); dx /= k; dy = Math.max(dy / k, .55);
     const v = p.torso.getLinearVelocity();
     const off = p.home.x - p.torso.getPosition().x;
+    const lean = T.leanJump ? clamp(-wrap(a) * p.face / T.swayAmp, -1.3, 1.3) * T.leanJump : 0; // + = penché vers l'avant
     const home = clamp(Math.sign(off) * Math.max(0, Math.abs(off) - T.ROAM) * T.HOMING, -1.6, 1.6);
-    const vx = clamp(v.x * .4 + dx * jumpV * .5 + p.face * T.JUMP_FWD + home, -9, 9), vy = dy * jumpV;
+    const vx = clamp(v.x * T.JUMP_KEEP + dx * jumpV * .5 + p.face * (T.JUMP_FWD + lean) + home, -9, 9), vy = dy * jumpV;
     for (const b of p.bodies) { b.setLinearVelocity(Vec2(vx, vy)); b.setAngularVelocity(p.face * T.SPIN); }
     p.cd = T.JUMP_CD; p.buffer = 0; p.airT = 0;
     events.push({ type: 'jump', p, x: p.leg.getPosition().x, y: p.leg.getPosition().y - .5 });
@@ -286,7 +328,7 @@ export function createSim(map, opts = {}) {
   let time = 0, ballLive = false;
   const ballPrev = { x: ballSpawn.x, y: ballSpawn.y };
   const anchor = { x: 0, y: 0, t: 0 };
-  let sampleT = 0, lastTouch = 0;
+  let sampleT = 0, lastTouch = 0, lastBlock = -1;
   function step(dt) {
     time += dt;
     const bp0 = ball.getPosition(); ballPrev.x = bp0.x; ballPrev.y = bp0.y;
@@ -298,14 +340,37 @@ export function createSim(map, opts = {}) {
       // jambe : coup de pied / jambe tendue / retour
       if (p.kicking) { p.hip.setMaxMotorTorque(T.KICK_TORQUE); p.hip.setMotorSpeed(p.face * T.KICK_SPEED); }
       else { const ang = p.hip.getJointAngle(); p.hip.setMaxMotorTorque(T.HOLD_TORQUE); p.hip.setMotorSpeed(clamp(-ang * T.HOLD_GAIN, -14, 14)); }
+      // appui : ressort qui ramène la jambe d'appui à la verticale (angle absolu) pendant que le tronc peut se pencher
+      if (p.stance) p.stanceHip.setMotorSpeed(clamp(-wrap(p.stance.getAngle()) * T.ST_GAIN + p.torso.getAngularVelocity(), -9, 9));
       // redressement
       const a = wrap(p.torso.getAngle()), w = p.torso.getAngularVelocity();
       if (p.grounded && p.cd <= .12) {
-        const I = p.torso.getInertia() + p.leg.getInertia() + 1.2;
-        const tq = clamp(I * (-T.UP_KP * a - T.UP_KD * w), -T.UP_MAX, T.UP_MAX);
-        p.torso.applyTorque(tq * .75, true); p.leg.applyTorque(tq * .25, true);
+        const I = p.torso.getInertia() + p.leg.getInertia() + (p.stance ? p.stance.getInertia() : 0) + 1.2;
+        // cible : debout = vacillement pendulaire (inclinaison avant/arrière), sinon verticale
+        let aT = 0, wT = 0;
+        if (T.sway && p.stance) { const om = 2 * Math.PI / T.swayPeriod, ph = om * time + p.phase; aT = -p.face * T.swayAmp * Math.sin(ph); wT = -p.face * T.swayAmp * om * Math.cos(ph); }
+        const tq = clamp(I * (-T.UP_KP * (a - aT) - T.UP_KD * (w - wT)), -T.UP_MAX, T.UP_MAX);
+        if (p.stance) { p.torso.applyTorque(tq * (1 - T.ST_SHARE - .1), true); p.stance.applyTorque(tq * T.ST_SHARE, true); p.leg.applyTorque(tq * .1, true); }
+        else { p.torso.applyTorque(tq * .75, true); p.leg.applyTorque(tq * .25, true); }
       } else if (!p.grounded) {
-        p.torso.applyTorque(-w * T.AIR_KD, true);
+        if (T.AIR_KP) { const I = p.torso.getInertia() + p.leg.getInertia() + (p.stance ? p.stance.getInertia() : 0); p.torso.applyTorque(clamp(I * (-T.AIR_KP * a - T.AIR_KD * w), -60, 60), true); }
+        else p.torso.applyTorque(-w * T.AIR_KD, true);
+      }
+      // aimant : légère attirance horizontale vers le ballon (au sol comme en l'air), plafonnée
+      if (T.magnet && ballLive) {
+        const dx = bp0.x - p.torso.getPosition().x, ad = Math.abs(dx) - .6;
+        if (ad > 0) {
+          const k = p.num === 1 ? .5 : 1, vx = p.torso.getLinearVelocity().x, sg = Math.sign(dx);
+          if (vx * sg < T.magnetV * k) { const dv = T.magnet * k * Math.min(1, ad / 2) * dt; for (const b of p.bodies) { const q = b.getLinearVelocity(); b.setLinearVelocity(Vec2(q.x + sg * dv, q.y)); } }
+        }
+      }
+      // retour tranquille vers sa place, au sol seulement (surtout utile au joueur arrière qui a dérivé)
+      if (T.HOME_V && p.grounded && p.cd <= .12) {
+        const off = p.home.x - p.torso.getPosition().x, ov = Math.abs(off) - T.HOME_DEAD;
+        if (ov > 0) {
+          const tv = Math.sign(off) * Math.min(T.HOME_V, ov * 1.5), vx = p.torso.getLinearVelocity().x;
+          if ((tv - vx) * Math.sign(off) > 0) { const dv = clamp(tv - vx, -T.HOME_ACC * dt, T.HOME_ACC * dt); for (const b of p.bodies) { const q = b.getLinearVelocity(); b.setLinearVelocity(Vec2(q.x + dv, q.y)); } }
+        }
       }
       p.airT = p.grounded ? 0 : p.airT + dt;
       p.vyPrev = p.torso.getLinearVelocity().y;
@@ -370,7 +435,9 @@ export function createSim(map, opts = {}) {
 
   function respawn(p) {
     const { x, y } = p.home;
-    p.torso.setTransform(Vec2(x, y + .25), 0); p.leg.setTransform(Vec2(x, y - .65), 0);
+    const f = p.stance ? p.face * .09 : 0;
+    p.torso.setTransform(Vec2(x, y + .25), 0); p.leg.setTransform(Vec2(x + f, y - .65), 0);
+    if (p.stance) p.stance.setTransform(Vec2(x - f, y - .65), 0);
     for (const b of p.bodies) { b.setLinearVelocity(Vec2(0, 0)); b.setAngularVelocity(0); }
     events.push({ type: 'respawn', p, x, y });
   }

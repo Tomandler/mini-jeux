@@ -3,6 +3,7 @@
 // maintenir = jambe tendue. Rouge défend le but de gauche. Premier à 3 buts. Nouvelle map à chaque but.
 import { createCanvas, loop } from '../../core/render.js';
 import { createZones } from '../../core/input.js';
+import { sfx } from '../../core/sound.js';
 import * as A from '../../core/anim.js';
 import * as TH from '../../core/themes.js';
 import { userMaps } from '../../core/store.js';
@@ -12,7 +13,7 @@ import { createSim } from './physics.js';
 import { BASE_MAPS, newMap, prepareMap } from './maps.js';
 import {
   makeView, setSafe, drawField, drawGoal, drawObject, drawBall, drawPlayer, drawShadow, worldTransform, drawMapPreview,
-  COLORS, OUTLINE, BALLS, OUTFIT, TYPES, GOALS, GRAVITIES,
+  COLORS, OUTLINE, BALLS, OUTFIT, TYPES, GOALS, GRAVITIES, HALF,
 } from './common.js';
 
 const WIN = 3;
@@ -101,8 +102,8 @@ function start(host) {
   }
 
   function intro(first) {
-    if (first && A.countdown) A.countdown(stage).then(go);
-    else later(first ? 300 : 1000, () => { A.popText?.(stage, 'GO !', '#fff', 700); go(); });
+    if (first && A.countdown) A.countdown(stage).then(() => { sfx('whistle', { vol: .8 }); go(); });
+    else later(first ? 300 : 1000, () => { A.popText?.(stage, 'GO !', '#fff', 700); sfx('whistle', { vol: .8 }); go(); });
   }
 
   function onGoal(g) {
@@ -113,6 +114,7 @@ function start(host) {
     g.ripple = 1;
     const col = TEAM[scorer].col;
     A.popText?.(stage, 'BUT !', col, 1300);
+    sfx('goal', { pan: g.side }); sfx('crowd', { vol: .8 }); later(300, () => sfx('whistle', { vol: .6 }));
     A.flash?.(stage, col);
     if (lastView) { const bp = sim.ball.getPosition(), [sx, sy] = lastView.toScreen(bp.x, bp.y); A.impact ? A.impact(stage, sx, sy, { color: col, force: 1.3 }) : A.shake?.(stage, 1.5); }
     shakeK = 1;
@@ -156,8 +158,26 @@ function start(host) {
   const dust = (x, y, n, s = 1) => {
     for (let i = 0; i < n; i++) parts.push({ k: 'dust', x: x + (Math.random() - .5) * .5, y: y + .05, vx: (Math.random() - .5) * 3 * s, vy: Math.random() * 1.2 * s, r: .12 + Math.random() * .15, g: .3 + Math.random() * .3, life: .45 + Math.random() * .3, t: 0 });
   };
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  function playSound(e) {
+    const pan = cl((e.x || 0) / 12, -1, 1);
+    switch (e.type) {
+      case 'kick': sfx('kick', { vol: cl(e.s / 18, .5, 1.1), pan }); break;
+      case 'jump': sfx('jump', { vol: .55, pan, pitch: .9 + Math.random() * .2 }); break;
+      case 'land': if (e.s > 2) sfx('land', { vol: cl(e.s / 16, .3, 1), pan }); break;
+      case 'hit':
+        if (e.other === 'goal') sfx('post', { vol: cl(e.s / 12, .35, 1), pan });
+        else if (e.other === 'ground' || e.other === 'wall') { if (e.s > 3.5) sfx('bounce', { vol: cl(e.s / 14, .25, 1), pitch: cl(.45 / (BALLS[sim.ballKind]?.r || .45), .7, 1.6), pan }); }
+        else if (e.other === 'player' && e.s > 3) sfx('bounce', { vol: cl(e.s / 20, .2, .6), pitch: 1.3, pan });
+        break;
+      case 'bump': sfx('bumper', { pan, pitch: .9 + Math.random() * .3 }); break;
+      case 'tramp': sfx('tramp', { pan, vol: .9 }); break;
+      case 'relaunch': sfx('swoosh', { vol: .5 }); break;
+    }
+  }
   function handleEvents() {
     for (const e of sim.events) {
+      playSound(e);
       switch (e.type) {
         case 'land': dust(e.x, e.y, Math.min(9, 3 + e.s / 2), Math.min(1.6, e.s / 8)); break;
         case 'jump': dust(e.x, e.y, 3, .6); break;
@@ -294,7 +314,8 @@ function start(host) {
       const tp = p.torso.getPosition(), lp = p.leg.getPosition(), V = vis[i];
       const look = [bp.x - tp.x, bp.y - (tp.y + .8)];
       drawPlayer(ctx, p.team, outfit, { x: tp.x, y: tp.y, a: p.torso.getAngle() }, { x: lp.x, y: lp.y, a: p.leg.getAngle() }, p.face,
-        { look, mood: V.cur, blink: V.blinkOn > 0, armF: V.armF, armB: V.armB, num: String(p.num) });
+        { look, mood: V.cur, blink: V.blinkOn > 0, armF: V.armF, armB: V.armB, num: String(p.num),
+          stance: p.stance && { x: p.stance.getPosition().x, y: p.stance.getPosition().y, a: p.stance.getAngle() } });
     });
     // ballon
     drawBall(ctx, sim.ballKind, bp.x, bp.y, ball.getAngle(), ballSq);
@@ -409,15 +430,35 @@ function start(host) {
   };
 }
 
+// ----- Éditeur de maps (moteur générique js/core/editor.js) -----
+const EDSV = s => `<svg viewBox="0 0 40 40" stroke="#1b1b2f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${s}</svg>`;
+const GOAL_IC = {
+  cage: EDSV('<path d="M8 34 V8 H32" fill="none"/><path d="M10 10 H30 L30 34 H10Z" fill="#fff" opacity=".6"/><path d="M15 10 V34 M21 10 V34 M27 10 V34 M10 17 H31 M10 25 H31" stroke-width="1.6" opacity=".5"/>'),
+  hoop: EDSV('<path d="M30 6 V34" fill="none"/><rect x="24" y="8" width="10" height="12" rx="2" fill="#fff"/><path d="M8 20 H26" stroke="#f47b20" stroke-width="3.5"/><path d="M10 20 L13 30 H21 L24 20" fill="none" stroke-width="2"/>'),
+  posts: EDSV('<path d="M10 4 V22 H30 V4 M20 22 V36" fill="none" stroke="#ffd23f" stroke-width="4"/><path d="M10 4 V22 H30 V4 M20 22 V36" fill="none" stroke-width="1.2"/>'),
+  beach: EDSV('<path d="M8 34 V8 L32 20 V34" fill="#fff" opacity=".7"/><path d="M8 34 V8 L32 20" fill="none"/><path d="M32 20 V34" stroke-dasharray="3 4"/>'),
+};
+const BALL_IC = k => { const b = BALLS[k]; return b.ellipse ? EDSV(`<ellipse cx="20" cy="20" rx="14" ry="10" fill="${b.fill}" transform="rotate(-25 20 20)"/>`)
+  : EDSV(`<circle cx="20" cy="20" r="${Math.min(15, 6 + b.r * 13)}" fill="${b.fill}"/>`); };
+// map valide : tout reste dans le terrain (sinon le jeu recale l'objet contre le mur)
+function validate(map) {
+  const out = [];
+  map.objects.forEach((o, index) => {
+    if (Math.abs(o.x) > HALF - .2 || o.y < -.5 || o.y > 16) out.push({ text: `« ${TYPES[o.type]?.label || o.type} » est hors du terrain`, index });
+  });
+  return out;
+}
 function editor(host) {
   return createEditor(host, {
     gameId: 'ballgames', newMap, baseMaps: BASE_MAPS, types: TYPES,
+    grid: .5, unit: ' m', axisX: 0, limits: { w: [.3, 26], h: [.3, 18] },
+    symmetryDefault: true, mirrorPairs: { goalL: 'goalR', r1: 'b1', r2: 'b2' },   // ballon : reste sur l'axe
     settings: [
-      { key: 'goal', label: 'But', options: Object.entries(GOALS).map(([v, label]) => ({ v, label })) },
-      { key: 'ball', label: 'Ballon', options: Object.entries(BALLS).map(([v, b]) => ({ v, label: b.label })) },
+      { key: 'goal', label: 'But', options: Object.entries(GOALS).map(([v, label]) => ({ v, label, icon: GOAL_IC[v] })) },
+      { key: 'ball', label: 'Ballon', options: Object.entries(BALLS).map(([v, b]) => ({ v, label: b.label, icon: BALL_IC(v) })) },
       { key: 'gravity', label: 'Gravité', options: GRAVITIES.map(g => ({ v: g.v, label: g.label })) },
     ],
-    view: makeView, draw: drawMapPreview,
+    view: makeView, draw: drawMapPreview, validate,
   });
 }
 

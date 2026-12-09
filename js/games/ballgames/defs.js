@@ -92,24 +92,39 @@ const ic = s => `<svg viewBox="0 0 40 40">${s}</svg>`;
 const st = 'stroke="#1b1b2f" stroke-width="3.5" stroke-linejoin="round"';
 const box = o => ({ hw: o.w / 2, hh: o.h / 2 });
 const player = () => ({ hw: .45, hh: 1.3 });
+// Éditeur : icônes des éléments fixes + propriétés de l'hélice (sens / vitesse = signe / valeur de o.v, rad/s)
+const goalIc = c => ic(`<path d="M6 6 H32 V34" fill="none" ${st}/><path d="M8 8 H30 V32 H8Z" fill="${c}" opacity=".25"/><path d="M12 8 V32 M18 8 V32 M24 8 V32 M8 15 H30 M8 22 H30" stroke="${c}" stroke-width="2"/><path d="M6 6 V34" ${st}/>`);
+const manIc = c => ic(`<circle cx="20" cy="11" r="7" fill="#ffe2bf" ${st}/><path d="M9 36 V27 a11 9 0 0 1 22 0 V36Z" fill="${c}" ${st}/>`);
+const spinV = o => o.v ?? (o.x > 0 ? 2.2 : -2.2);
+const arrow = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><g transform="${d < 0 ? '' : 'translate(24 0) scale(-1 1)'}"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v5h-5"/></g></svg>`;
+const SPIN_PROPS = [
+  { key: 'v', label: 'Sens', options: [{ v: -1, label: 'Horaire', icon: arrow(-1) }, { v: 1, label: 'Inverse', icon: arrow(1) }],
+    get: o => Math.sign(spinV(o)) || 1, set: (o, s) => { o.v = s * Math.abs(spinV(o)); } },
+  { key: 'v', label: 'Vitesse', options: [{ v: 1.2, label: 'Lente' }, { v: 2.2, label: 'Normale' }, { v: 3.6, label: 'Rapide' }],
+    get: o => Math.abs(spinV(o)), set: (o, k) => { o.v = (Math.sign(spinV(o)) || 1) * k; } },
+];
 export const TYPES = {
-  goalL: { label: 'But rouge', resize: 'wh', rotate: false, deletable: false, bounds: box },
-  goalR: { label: 'But bleu', resize: 'wh', rotate: false, deletable: false, bounds: box },
-  ball:  { label: 'Ballon', resize: 'none', rotate: false, deletable: false, bounds: () => ({ hw: .5, hh: .5 }) },
-  r1: { label: 'Rouge 1', resize: 'none', rotate: false, deletable: false, bounds: player },
-  r2: { label: 'Rouge 2', resize: 'none', rotate: false, deletable: false, bounds: player },
-  b1: { label: 'Bleu 1', resize: 'none', rotate: false, deletable: false, bounds: player },
-  b2: { label: 'Bleu 2', resize: 'none', rotate: false, deletable: false, bounds: player },
+  goalL: { label: 'But rouge', resize: 'wh', rotate: false, deletable: false, bounds: box, icon: goalIc('#ff5a4f'), limits: { w: [1.2, 6], h: [1.6, 9] } },
+  goalR: { label: 'But bleu', resize: 'wh', rotate: false, deletable: false, bounds: box, icon: goalIc('#22b3f5'), limits: { w: [1.2, 6], h: [1.6, 9] } },
+  ball:  { label: 'Ballon', resize: 'none', rotate: false, deletable: false, bounds: () => ({ hw: .5, hh: .5 }),
+    icon: ic(`<circle cx="20" cy="20" r="13" fill="#fff" ${st}/><path d="M20 13 l6 4.5 -2.3 7 h-7.4 l-2.3 -7z" fill="#1b1b2f"/>`) },
+  r1: { label: 'Rouge 1', resize: 'none', rotate: false, deletable: false, bounds: player, icon: manIc('#ff5a4f') },
+  r2: { label: 'Rouge 2', resize: 'none', rotate: false, deletable: false, bounds: player, icon: manIc('#ff5a4f') },
+  b1: { label: 'Bleu 1', resize: 'none', rotate: false, deletable: false, bounds: player, icon: manIc('#22b3f5') },
+  b2: { label: 'Bleu 2', resize: 'none', rotate: false, deletable: false, bounds: player, icon: manIc('#22b3f5') },
   box: { label: 'Bloc', palette: true, resize: 'wh', rotate: true, deletable: true, bounds: box,
     make: (x, y) => ({ x, y, w: 3, h: .5, a: 0 }), icon: ic(`<rect x="4" y="14" width="32" height="12" rx="4" fill="#8a8fb8" ${st}/>`) },
   ramp: { label: 'Rampe', palette: true, resize: 'wh', rotate: true, deletable: true, bounds: box,
+    // miroir (éditeur, mode Symétrie) : même règle que maps.js -> rotation -90° avec w/h échangés
+    mirror: (o, ax = 0) => ({ ...o, x: Math.round((2 * ax - o.x) * 1e4) / 1e4, w: o.h, h: o.w, a: Math.round((-Math.PI / 2 - (o.a || 0)) * 1e4) / 1e4 }),
     make: (x, y) => ({ x, y, w: 3, h: 1.5, a: 0 }), icon: ic(`<path d="M4 32 H36 V10Z" fill="#ffb02e" ${st}/>`) },
-  bumper: { label: 'Bumper', palette: true, resize: 'r', rotate: false, deletable: true, bounds: o => ({ hw: o.w / 2, hh: o.w / 2 }),
+  bumper: { label: 'Bumper', palette: true, resize: 'r', rotate: false, deletable: true, bounds: o => ({ hw: o.w / 2, hh: o.w / 2 }), limits: { w: [.4, 8] },
     make: (x, y) => ({ x, y, w: 1.2 }), icon: ic(`<circle cx="20" cy="20" r="13" fill="#ff5d8f" ${st}/><circle cx="20" cy="20" r="5" fill="#fff"/>`) },
   tramp: { label: 'Trampoline', palette: true, resize: 'w', rotate: true, deletable: true, bounds: o => ({ hw: o.w / 2, hh: .3 }),
     make: (x, y) => ({ x, y, w: 2.4, a: 0 }), icon: ic(`<rect x="4" y="14" width="32" height="8" rx="4" fill="#6dffb3" ${st}/><path d="M9 22 L6 34 M31 22 L34 34" ${st}/>`) },
   seesaw: { label: 'Bascule', palette: true, resize: 'w', rotate: true, deletable: true, bounds: o => ({ hw: o.w / 2, hh: .25 }),
     make: (x, y) => ({ x, y, w: 5, a: 0 }), icon: ic(`<rect x="3" y="14" width="34" height="7" rx="3" fill="#c97a3a" ${st} transform="rotate(-12 20 18)"/><path d="M14 34 L20 22 L26 34Z" fill="#555" ${st}/>`) },
-  spinner: { label: 'Hélice', palette: true, resize: 'w', rotate: true, deletable: true, bounds: o => ({ hw: o.w / 2, hh: .2 }),
+  spinner: { label: 'Hélice', palette: true, resize: 'w', rotate: true, deletable: true, bounds: o => ({ hw: o.w / 2, hh: .2 }), props: SPIN_PROPS,
+    mirror: (o, ax = 0) => ({ ...o, x: Math.round((2 * ax - o.x) * 1e4) / 1e4, a: -(o.a || 0), v: -spinV(o) }),
     make: (x, y) => ({ x, y, w: 3.5, a: 0 }), icon: ic(`<rect x="3" y="17" width="34" height="6" rx="3" fill="#7be0ff" ${st}/><circle cx="20" cy="20" r="4" fill="#1b1b2f"/><path d="M8 9 a14 14 0 0 1 10 -4 M32 31 a14 14 0 0 1 -10 4" fill="none" ${st}/>`) },
 };

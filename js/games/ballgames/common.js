@@ -272,8 +272,18 @@ export function drawPlayer(ctx, team, outfit, torso, leg, face, ex = {}) {
   const aF = ex.armF ?? (torso.a + face * .25), up = Math.abs(Math.atan2(Math.sin(aF - torso.a), Math.cos(aF - torso.a))) > 1.7;
   arm(ex.armB ?? (torso.a - face * .25), false);
   if (up) arm(aF, true); // bras levé : derrière la tête (on voit le visage)
-  // jambe
-  part(leg, () => {
+  // jambes : ex.stance = { x, y, a } (jambe d'appui, dessinée derrière) + leg = jambe de frappe ; sans ex.stance : ancienne jambe unique
+  if (ex.stance) {
+    const twoLegs = (p, shade) => part(p, () => {
+      outlined(ctx, COLORS.skin, LW, c => rrect(c, -.14, -.42, .28, .62, .12));
+      ctx.fillStyle = '#fff'; ctx.fillRect(-.12, -.38, .24, .14);
+      ctx.fillStyle = dark; ctx.fillRect(-.12, -.27, .24, .05);
+      outlined(ctx, OUTLINE, 0, c => rrect(c, -.2 + face * .06, -.57, .44, .21, .1));
+      outlined(ctx, dark, LW, c => rrect(c, -.19, .02, .38, .46, .11));
+      if (shade) { ctx.fillStyle = 'rgba(20,20,50,.2)'; ctx.beginPath(); rrect(ctx, -.19, -.57, .44, 1.07, .1); ctx.fill(); }
+    });
+    twoLegs(ex.stance, true); twoLegs(leg, false);
+  } else part(leg, () => {
     outlined(ctx, COLORS.skin, LW, c => rrect(c, -.17, -.42, .34, .62, .14));
     ctx.fillStyle = '#fff'; ctx.fillRect(-.15, -.38, .3, .14);
     ctx.fillStyle = dark; ctx.fillRect(-.15, -.27, .3, .05);
@@ -378,7 +388,7 @@ export function drawMapPreview(ctx, map, theme, v, w, h, t) {
     if (o.type === 'ball') drawBall(ctx, BALLS[map.ball] ? map.ball : DEFAULT_BALL[style], o.x, o.y, 0);
     else if (/^[rb][12]$/.test(o.type)) {
       const team = o.type[0] === 'r' ? 'red' : 'blue', f = team === 'red' ? 1 : -1;
-      drawPlayer(ctx, team, OUTFIT[style], { x: o.x, y: o.y + .25, a: 0 }, { x: o.x, y: o.y - .65, a: 0 }, f, { num: o.type[1] });
+      drawPlayer(ctx, team, OUTFIT[style], { x: o.x, y: o.y + .25, a: 0 }, { x: o.x + f * .09, y: o.y - .65, a: 0 }, f, { num: o.type[1], stance: { x: o.x - f * .09, y: o.y - .65, a: 0 } });
     } else if (TYPES[o.type] && !o.type.startsWith('goal')) drawObject(ctx, o, theme, null);
   }
   ctx.restore();
