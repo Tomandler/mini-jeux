@@ -1,12 +1,16 @@
 {
+  "id": "./",
   "name": "Mini Duels",
   "short_name": "Duels",
+  "description": "Mini-jeux à 2 joueurs sur le même téléphone, même hors-ligne.",
+  "lang": "fr",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#ffd23f",
-  "theme_color": "#ffd23f",
+  "categories": ["games", "entertainment"],
+  "background_color": "#eef4fb",
+  "theme_color": "#eef4fb",
   "icons": [
     {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
     {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},

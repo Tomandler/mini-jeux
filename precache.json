@@ -1,23 +1,31 @@
 {
- "version": "1a2c3e5e26",
+ "version": "3a6599ca9f",
  "files": [
   "./",
-  "README.md",
   "css/style.css",
   "icons/icon-180.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/icon.svg",
   "index.html",
+  "js/core/anim.js",
   "js/core/art.js",
+  "js/core/editor.js",
   "js/core/input.js",
   "js/core/registry.js",
+  "js/core/render.js",
   "js/core/stage.js",
   "js/core/store.js",
   "js/core/themes.js",
+  "js/games/ballgames/common.js",
+  "js/games/ballgames/defs.js",
   "js/games/ballgames/index.js",
+  "js/games/ballgames/maps.js",
+  "js/games/ballgames/physics.js",
   "js/games/crashit/index.js",
   "js/main.js",
+  "js/vendor/LICENSE.txt",
+  "js/vendor/planck.mjs",
   "manifest.webmanifest"
  ]
 }

@@ -7,12 +7,47 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Duels">
-<meta name="theme-color" content="#ffd23f">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#eef4fb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <title>Mini Duels</title>
+<script>
+// Bug iOS (PWA plein écran + barre d'état translucide) : le viewport « fixed » peut être plus court
+// que l'écran de la hauteur de la barre d'état -> bande vide sous la barre du bas.
+// On mesure la vraie hauteur et on l'impose à #app (variable --app-h, classe .vhfix).
+(function () {
+  var de = document.documentElement;
+  function standalone() {
+    try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches; }
+    catch (e) { return false; }
+  }
+  function fit() {
+    if (!standalone()) { de.classList.remove('vhfix'); return; }
+    var h = window.innerHeight, w = window.innerWidth;
+    var probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:100vh;visibility:hidden;pointer-events:none';
+    (document.body || de).appendChild(probe);
+    var vh = probe.offsetHeight; probe.remove();
+    var sw = screen.width, sh = screen.height;
+    var full = h >= w ? Math.max(sw, sh) : Math.min(sw, sh); // hauteur de l'écran dans l'orientation courante
+    var best = Math.max(h, de.clientHeight, vh);
+    if (full > best && full - best <= 100) best = full;      // ne corrige que l'écart « barre d'état »
+    if (full && best > full) best = full;
+    de.style.setProperty('--app-h', best + 'px');
+    de.classList.toggle('vhfix', best > h + 1);
+  }
+  fit();
+  addEventListener('DOMContentLoaded', fit);
+  addEventListener('resize', fit);
+  addEventListener('orientationchange', function () { fit(); setTimeout(fit, 250); setTimeout(fit, 700); });
+  // iOS n'applique :active (effet d'appui) qu'avec un écouteur tactile
+  addEventListener('touchstart', function () {}, { passive: true });
+})();
+</script>
 </head>
 <body>
 <div id="app"></div>
