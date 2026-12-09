@@ -17,3 +17,5 @@ files.sort().forEach(f => h.update(f).update(fs.readFileSync(path.join(root, f))
 const version = h.digest('hex').slice(0, 10);
 fs.writeFileSync(path.join(root, 'precache.json'), JSON.stringify({ version, files: ['./', ...files] }, null, 1));
 console.log('precache.json:', files.length, 'fichiers, version', version);
+const swPath = path.join(root, 'sw.js');
+fs.writeFileSync(swPath, fs.readFileSync(swPath, 'utf8').replace(/const VERSION = '[^']*';/, `const VERSION = '${version}';`));

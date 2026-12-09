@@ -1,25 +1,26 @@
 // Service worker : met tout en cache à la 1re visite -> fonctionne ensuite sans internet.
-let VERSION = 'dev';
-const cacheName = () => 'duels-' + VERSION;
+// VERSION est réécrite par tools/build-sw.js : un nouveau numéro = le téléphone télécharge la mise à jour.
+const VERSION = '1a2c3e5e26';
+const CACHE = 'duels-' + VERSION;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const r = await fetch('precache.json', { cache: 'no-store' });
-    const { version, files } = await r.json();
-    VERSION = version;
-    const c = await caches.open(cacheName());
-    await c.addAll(files);
-    self.skipWaiting();
+    const { files } = await r.json();
+    const c = await caches.open(CACHE);
+    await c.addAll(files.map(f => new Request(f, { cache: 'reload' })));
+    await self.skipWaiting();
   })());
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const r = await fetch('precache.json', { cache: 'no-store' }).catch(() => null);
-    if (r) VERSION = (await r.json()).version;
-    for (const k of await caches.keys()) if (k !== cacheName()) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
     await self.clients.claim();
   })());
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request)));
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    return (await c.match(e.request, { ignoreSearch: true })) || fetch(e.request);
+  })());
 });
