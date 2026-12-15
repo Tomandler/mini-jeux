@@ -1,5 +1,5 @@
 // Calendrier photo de Zoé : fonctionne hors connexion après la première ouverture.
-const CACHE = "calendrier-zoe-v3";
+const CACHE = "calendrier-zoe-v4";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
